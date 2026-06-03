@@ -22,6 +22,7 @@ export function createIngestUseCase(): IngestNewslettersUseCase {
     password: requireEnv('IMAP_PASSWORD'),
     tls: process.env.IMAP_TLS === 'true',
     tlsOptions: { rejectUnauthorized: process.env.IMAP_TLS_REJECT_UNAUTHORIZED !== 'false' },
+    mailbox: process.env.IMAP_MAILBOX ?? 'INBOX',
   });
 
   return new IngestNewslettersUseCase(

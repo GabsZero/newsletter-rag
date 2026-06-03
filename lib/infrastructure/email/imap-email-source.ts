@@ -11,10 +11,11 @@ export interface ImapConfig {
   password: string;
   tls: boolean;
   tlsOptions?: { rejectUnauthorized: boolean };
+  mailbox: string;
 }
 
 export class ImapEmailSource implements IEmailSource {
-  constructor(private readonly config: ImapConfig) {}
+  constructor(private readonly config: ImapConfig) { }
 
   async fetchUnread(): Promise<RawEmail[]> {
     return new Promise<RawEmail[]>((resolve, reject) => {
@@ -22,7 +23,7 @@ export class ImapEmailSource implements IEmailSource {
       const emails: RawEmail[] = [];
 
       imap.once('ready', () => {
-        imap.openBox('INBOX', false, (openErr) => {
+        imap.openBox(this.config.mailbox, false, (openErr) => {
           if (openErr) {
             imap.end();
             return reject(new ImapConnectionError(openErr));
