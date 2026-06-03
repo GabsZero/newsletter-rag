@@ -1,4 +1,41 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import type { Message } from '../types/chat';
+
+const LOADING_MESSAGES = [
+  'Garimpando ouro nas newsletters...',
+  'Capturando os dados com a Pokébola...',
+  'Mineirando o conteúdo das newsletters...',
+  'Consultando o oráculo das newsletters...',
+  'Destilando conhecimento do caos da caixa de entrada...',
+  'Procurando agulha no palheiro de e-mails...',
+  'Pedindo ajuda ao Gandalf dos newsletters...',
+  'Compilando sabedoria da caixa de spam não lida...',
+  'Perguntando pro ChatGPT (mentira, sou o Claude)...',
+  'Lendo 47 newsletters pra te dar uma resposta decente...',
+];
+
+const ROTATION_INTERVAL_MS = 3_000;
+
+function LoadingIndicator() {
+  const [index, setIndex] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(
+      () => setIndex((prev) => (prev + 1) % LOADING_MESSAGES.length),
+      ROTATION_INTERVAL_MS,
+    );
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <span className="italic opacity-70">
+      {LOADING_MESSAGES[index]}
+      <span className="ml-0.5 inline-block animate-pulse">▊</span>
+    </span>
+  );
+}
 
 interface Props {
   message: Message;
@@ -16,8 +53,10 @@ export function MessageBubble({ message }: Props) {
             : 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100 rounded-bl-sm'
         } ${message.error ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' : ''}`}
       >
-        {message.content}
-        {message.streaming && !message.error && (
+        {message.streaming && !message.error && !message.content
+          ? <LoadingIndicator />
+          : message.content}
+        {message.streaming && !message.error && message.content && (
           <span className="ml-0.5 inline-block animate-pulse text-current opacity-70">▊</span>
         )}
       </div>

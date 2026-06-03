@@ -30,14 +30,6 @@ export function NewsletterDetailPanel({ newsletter }: Props) {
 }
 
 function Content({ newsletter }: { newsletter: Newsletter }) {
-  if (newsletter.plainText) {
-    return (
-      <pre className="whitespace-pre-wrap font-sans text-base leading-relaxed text-zinc-800 dark:text-zinc-200">
-        {newsletter.plainText}
-      </pre>
-    );
-  }
-
   if (newsletter.rawHtml) {
     return (
       <iframe
@@ -46,6 +38,14 @@ function Content({ newsletter }: { newsletter: Newsletter }) {
         className="w-full h-full min-h-[600px] border-0 rounded"
         title={newsletter.subject}
       />
+    );
+  }
+
+  if (newsletter.plainText) {
+    return (
+      <pre className="whitespace-pre-wrap font-sans text-base leading-relaxed text-zinc-800 dark:text-zinc-200">
+        {newsletter.plainText}
+      </pre>
     );
   }
 
