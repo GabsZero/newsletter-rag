@@ -1,36 +1,190 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NewsletterRAG
 
-## Getting Started
+A personal knowledge base that automatically ingests newsletters from your inbox, stores them with vector embeddings, and lets you query them in natural language — running 100% locally with no paid API calls.
 
-First, run the development server:
+## How it works
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+INGESTION (background)
+──────────────────────────────────────────────────
+  Gmail / IMAP inbox
+       │
+       ▼
+  IMAP connector  →  mailparser  →  Text chunker (512 tokens, 64 overlap)
+                                          │
+                                          ▼
+                               Ollama (nomic-embed-text)
+                                          │
+                                          ▼
+                               PostgreSQL + pgvector
+
+QUERY (on demand)
+──────────────────────────────────────────────────
+  User types a question
+       │
+       ▼
+  Next.js API Route
+       │
+       ├──▶  Ollama (embed question)
+       │              │
+       │              ▼
+       │     pgvector cosine similarity  →  top-5 chunks
+       │
+       ▼
+  Prompt with context  →  Ollama (llama3.2:3b)  →  streamed response
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Tech stack
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Layer | Technology |
+|---|---|
+| Frontend / API | Next.js 16 (App Router) |
+| Language | TypeScript (strict) |
+| Database | PostgreSQL 16 + pgvector |
+| Embeddings | nomic-embed-text via Ollama |
+| LLM | llama3.2:3b via Ollama |
+| ORM | Drizzle ORM |
+| Email | imap + mailparser |
+| Logger | pino |
+| Tests | Vitest |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Prerequisites
 
-## Learn More
+- Node.js 20+
+- Docker + Docker Compose
+- [Ollama](https://ollama.com) installed and running
 
-To learn more about Next.js, take a look at the following resources:
+## Quick start
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+**1. Clone and install**
+```bash
+git clone <repo-url>
+cd newslecter-rag
+npm install
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+**2. Configure environment**
+```bash
+cp .env.example .env.local
+```
 
-## Deploy on Vercel
+Edit `.env.local` with your credentials:
+```env
+DATABASE_URL=postgresql://dev:dev@localhost:5432/newsletter_rag
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_EMBED_MODEL=nomic-embed-text
+OLLAMA_CHAT_MODEL=llama3.2:3b
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+IMAP_HOST=imap.gmail.com
+IMAP_PORT=993
+IMAP_USER=you@gmail.com
+IMAP_PASSWORD=your-app-password   # Google App Password, not your regular password
+IMAP_TLS=true
+```
+
+> **Gmail note:** Create an App Password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords). Enable IMAP under Gmail Settings → See all settings → Forwarding and POP/IMAP.
+
+**3. Start the database**
+```bash
+docker compose up -d
+```
+
+**4. Pull Ollama models**
+```bash
+ollama pull nomic-embed-text   # 274 MB — embeddings
+ollama pull llama3.2:3b        # 2.0 GB — chat
+```
+
+**5. Ingest your newsletters**
+```bash
+npm run ingest
+```
+
+**6. Start the dev server**
+```bash
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) and start asking questions.
+
+## Usage
+
+### Chat interface
+
+Type any question about content you've ingested. Each response includes the source newsletters it drew from.
+
+### Manual ingestion
+
+```bash
+npm run ingest
+```
+
+Fetches all unread emails from your inbox, chunks the text, generates embeddings, and stores everything in PostgreSQL. Already-processed newsletters are skipped automatically.
+
+### Trigger ingestion via API
+
+```bash
+curl -X POST http://localhost:3000/api/ingest
+```
+
+Returns `{ "processed": N, "skipped": N, "totalChunks": N }`.
+
+## Architecture
+
+The project follows **Clean Architecture** with strict layer separation:
+
+```
+lib/
+├── domain/          # Entities, interfaces, errors — zero dependencies
+├── application/     # Use cases: IngestNewslettersUseCase, ChatUseCase
+└── infrastructure/  # DB, IMAP, Ollama, pgvector — implements domain interfaces
+
+app/
+├── api/chat/        # Streaming chat endpoint (NDJSON)
+├── api/ingest/      # Manual ingest trigger
+└── components/      # React chat UI
+```
+
+Dependencies always flow inward: infrastructure → application → domain. The LLM and database can be swapped by changing only the infrastructure layer.
+
+## Running tests
+
+```bash
+npm test              # run once
+npm run test:watch    # watch mode
+npm run test:coverage # with coverage report
+```
+
+## Production deployment
+
+### Using Docker Compose
+
+```bash
+docker compose --profile production up -d
+```
+
+The `app` service connects to the same `postgres` container. Ollama still runs on the host — the container reaches it via `host.docker.internal`.
+
+### Migrating to cloud
+
+The architecture was designed to require minimal code changes for cloud hosting:
+
+| Component | Local | Cloud |
+|---|---|---|
+| PostgreSQL + pgvector | Docker | [Supabase](https://supabase.com) (drop-in) |
+| LLM | Ollama (local) | Anthropic / OpenAI (swap base URL) |
+| Next.js app | `npm run dev` | [Vercel](https://vercel.com) |
+| Ingestion | `npm run ingest` | GitHub Actions cron / Railway |
+
+## Hardware notes
+
+Tested on an **RTX 2060 (6 GB VRAM)**:
+
+| Operation | Model | VRAM | Time |
+|---|---|---|---|
+| Embedding | nomic-embed-text | ~500 MB | < 100 ms/chunk |
+| Vector search | pgvector (CPU) | 0 | < 50 ms |
+| Chat response | llama3.2:3b | ~2 GB | 5–10 s |
+
+`llama3.1:8b` (~5 GB) also works but leaves little VRAM headroom on 6 GB cards.
