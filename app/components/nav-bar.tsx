@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { ThemeToggle } from './theme-toggle';
 
 export function NavBar() {
   const pathname = usePathname();
@@ -11,6 +12,7 @@ export function NavBar() {
       <span className="text-lg font-semibold text-zinc-900 dark:text-zinc-100 mr-4">NewsletterRAG</span>
       <NavLink href="/" active={pathname === '/'}>Chat</NavLink>
       <NavLink href="/newsletters" active={pathname === '/newsletters'}>Newsletters</NavLink>
+      <ThemeToggle />
     </nav>
   );
 }
