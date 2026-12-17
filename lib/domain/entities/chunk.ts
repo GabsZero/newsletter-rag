@@ -7,4 +7,4 @@ export interface Chunk {
   createdAt: Date;
 }
 
-export type CreateChunkInput = Omit<Chunk, 'id' | 'createdAt'>;
+export type CreateChunkInput = Omit<Chunk, 'id' | 'newsletterId' | 'createdAt'>;

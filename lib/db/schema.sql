@@ -2,6 +2,7 @@ CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TABLE newsletters (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  message_id  TEXT UNIQUE,
   sender      TEXT NOT NULL,
   subject     TEXT NOT NULL,
   received_at TIMESTAMPTZ NOT NULL,

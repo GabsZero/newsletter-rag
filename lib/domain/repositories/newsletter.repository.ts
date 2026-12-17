@@ -1,4 +1,10 @@
-import type { Newsletter, CreateNewsletterInput, NewsletterSummary } from '../entities/newsletter';
+import type { CreateChunkInput } from '../entities/chunk';
+import type {
+  Newsletter,
+  CreateNewsletterInput,
+  NewsletterIdentity,
+  NewsletterSummary,
+} from '../entities/newsletter';
 
 export interface NewsletterPage {
   data: NewsletterSummary[];
@@ -6,8 +12,10 @@ export interface NewsletterPage {
 }
 
 export interface INewsletterRepository {
-  create(input: CreateNewsletterInput): Promise<Newsletter>;
-  existsBySubjectAndSender(subject: string, sender: string): Promise<boolean>;
+  /** Persists the newsletter and all of its chunks atomically: either everything is saved or nothing is. */
+  createWithChunks(input: CreateNewsletterInput, chunks: CreateChunkInput[]): Promise<Newsletter>;
+  /** Matches by Message-ID when present; otherwise by sender, subject and received date. */
+  isAlreadyIngested(identity: NewsletterIdentity): Promise<boolean>;
   list(page: number, limit: number): Promise<NewsletterPage>;
   findById(id: string): Promise<Newsletter | null>;
 }

@@ -1,38 +1,58 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { INewsletterRepository, NewsletterPage } from '../../../domain/repositories/newsletter.repository';
-import type { CreateNewsletterInput, Newsletter, NewsletterSummary } from '../../../domain/entities/newsletter';
+import type { CreateChunkInput } from '../../../domain/entities/chunk';
+import type {
+  CreateNewsletterInput,
+  Newsletter,
+  NewsletterIdentity,
+  NewsletterSummary,
+} from '../../../domain/entities/newsletter';
 import { db } from '../client';
-import { newsletters } from '../schema';
+import { chunks, newsletters } from '../schema';
+
+type NewsletterRow = typeof newsletters.$inferSelect;
+
+function toNewsletter(row: NewsletterRow): Newsletter {
+  return {
+    id: row.id,
+    messageId: row.messageId ?? null,
+    sender: row.sender,
+    subject: row.subject,
+    receivedAt: row.receivedAt,
+    rawHtml: row.rawHtml ?? null,
+    plainText: row.plainText ?? null,
+    createdAt: row.createdAt,
+  };
+}
+
+function identityFilter(identity: NewsletterIdentity): SQL | undefined {
+  if (identity.messageId) return eq(newsletters.messageId, identity.messageId);
+
+  return and(
+    eq(newsletters.sender, identity.sender),
+    eq(newsletters.subject, identity.subject),
+    eq(newsletters.receivedAt, identity.receivedAt),
+  );
+}
 
 export class DrizzleNewsletterRepository implements INewsletterRepository {
-  async create(input: CreateNewsletterInput): Promise<Newsletter> {
-    const [row] = await db
-      .insert(newsletters)
-      .values({
-        sender: input.sender,
-        subject: input.subject,
-        receivedAt: input.receivedAt,
-        rawHtml: input.rawHtml,
-        plainText: input.plainText,
-      })
-      .returning();
+  async createWithChunks(input: CreateNewsletterInput, chunkInputs: CreateChunkInput[]): Promise<Newsletter> {
+    return db.transaction(async (tx) => {
+      const [row] = await tx.insert(newsletters).values(input).returning();
 
-    return {
-      id: row.id,
-      sender: row.sender,
-      subject: row.subject,
-      receivedAt: row.receivedAt,
-      rawHtml: row.rawHtml ?? null,
-      plainText: row.plainText ?? null,
-      createdAt: row.createdAt,
-    };
+      if (chunkInputs.length > 0) {
+        await tx.insert(chunks).values(chunkInputs.map((chunk) => ({ ...chunk, newsletterId: row.id })));
+      }
+
+      return toNewsletter(row);
+    });
   }
 
-  async existsBySubjectAndSender(subject: string, sender: string): Promise<boolean> {
+  async isAlreadyIngested(identity: NewsletterIdentity): Promise<boolean> {
     const [row] = await db
       .select({ id: newsletters.id })
       .from(newsletters)
-      .where(and(eq(newsletters.subject, subject), eq(newsletters.sender, sender)))
+      .where(identityFilter(identity))
       .limit(1);
 
     return !!row;
@@ -56,13 +76,7 @@ export class DrizzleNewsletterRepository implements INewsletterRepository {
       .limit(limit)
       .offset((page - 1) * limit);
 
-    const data: NewsletterSummary[] = rows.map((row) => ({
-      id: row.id,
-      sender: row.sender,
-      subject: row.subject,
-      receivedAt: row.receivedAt,
-      createdAt: row.createdAt,
-    }));
+    const data: NewsletterSummary[] = rows;
 
     return { data, meta: { total, page, limit } };
   }
@@ -74,16 +88,6 @@ export class DrizzleNewsletterRepository implements INewsletterRepository {
       .where(eq(newsletters.id, id))
       .limit(1);
 
-    if (!row) return null;
-
-    return {
-      id: row.id,
-      sender: row.sender,
-      subject: row.subject,
-      receivedAt: row.receivedAt,
-      rawHtml: row.rawHtml ?? null,
-      plainText: row.plainText ?? null,
-      createdAt: row.createdAt,
-    };
+    return row ? toNewsletter(row) : null;
   }
 }

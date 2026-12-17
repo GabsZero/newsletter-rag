@@ -52,7 +52,8 @@ export class ImapEmailSource implements IEmailSource {
                     try {
                       const parsed = await simpleParser(raw);
                       emails.push({
-                        from: parsed.from?.text ?? 'unknown',
+                        messageId: parsed.messageId ?? null,
+                      from: parsed.from?.text ?? 'unknown',
                         subject: parsed.subject ?? '(no subject)',
                         receivedAt: parsed.date ?? new Date(),
                         html: typeof parsed.html === 'string' ? parsed.html : null,

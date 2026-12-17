@@ -14,6 +14,7 @@ const vector = customType<{ data: number[]; driverData: string }>({
 
 export const newsletters = pgTable('newsletters', {
   id: uuid('id').primaryKey().defaultRandom(),
+  messageId: text('message_id').unique(),
   sender: text('sender').notNull(),
   subject: text('subject').notNull(),
   receivedAt: timestamp('received_at', { withTimezone: true }).notNull(),

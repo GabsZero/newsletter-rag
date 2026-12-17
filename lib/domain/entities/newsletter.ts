@@ -1,5 +1,6 @@
 export interface Newsletter {
   id: string;
+  messageId: string | null;
   sender: string;
   subject: string;
   receivedAt: Date;
@@ -10,4 +11,6 @@ export interface Newsletter {
 
 export type CreateNewsletterInput = Omit<Newsletter, 'id' | 'createdAt'>;
 
-export type NewsletterSummary = Omit<Newsletter, 'rawHtml' | 'plainText'>;
+export type NewsletterSummary = Omit<Newsletter, 'messageId' | 'rawHtml' | 'plainText'>;
+
+export type NewsletterIdentity = Pick<Newsletter, 'messageId' | 'sender' | 'subject' | 'receivedAt'>;

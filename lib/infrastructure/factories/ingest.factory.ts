@@ -3,7 +3,6 @@ import { IngestNewslettersUseCase } from '../../application/use-cases/ingest-new
 import { ImapEmailSource } from '../email/imap-email-source';
 import { OllamaEmbeddingService } from '../embedding/ollama-embedding.service';
 import { DrizzleNewsletterRepository } from '../db/repositories/newsletter.repository';
-import { PgChunkRepository } from '../db/repositories/chunk.repository';
 import { TextChunker } from '../text/text-chunker';
 
 function requireEnv(key: string): string {
@@ -13,7 +12,7 @@ function requireEnv(key: string): string {
 }
 
 export function createIngestUseCase(): IngestNewslettersUseCase {
-  const logger = pino({ name: 'newslecter-rag' });
+  const logger = pino({ name: 'newsletter-rag' });
 
   const emailSource = new ImapEmailSource({
     host: requireEnv('IMAP_HOST'),
@@ -28,7 +27,6 @@ export function createIngestUseCase(): IngestNewslettersUseCase {
   return new IngestNewslettersUseCase(
     emailSource,
     new DrizzleNewsletterRepository(),
-    new PgChunkRepository(),
     new OllamaEmbeddingService(),
     new TextChunker(),
     logger,
