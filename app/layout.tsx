@@ -34,9 +34,9 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-full flex flex-col">
+      <body className="h-full flex flex-col">
         <NavBar />
-        <div className="flex flex-1 overflow-hidden">{children}</div>
+        <div className="flex flex-1 min-h-0 overflow-hidden">{children}</div>
       </body>
     </html>
   );
