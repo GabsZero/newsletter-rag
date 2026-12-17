@@ -31,6 +31,7 @@ services:
       IMAP_PASSWORD: ${IMAP_PASSWORD}
       IMAP_TLS: ${IMAP_TLS:-true}
       IMAP_TLS_REJECT_UNAUTHORIZED: ${IMAP_TLS_REJECT_UNAUTHORIZED:-true}
+      IMAP_MAILBOX: ${IMAP_MAILBOX:-INBOX}
     depends_on:
       postgres:
         condition: service_healthy
