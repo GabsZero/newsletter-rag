@@ -50,7 +50,7 @@ QUERY (on demand)
 
 ## Prerequisites
 
-- Node.js 20+
+- Node.js 24+ (npm 11)
 - Docker + Docker Compose
 - [Ollama](https://ollama.com) installed and running
 
@@ -58,17 +58,17 @@ QUERY (on demand)
 
 **1. Clone and install**
 ```bash
-git clone <repo-url>
-cd newslecter-rag
+git clone https://github.com/GabsZero/newsletter-rag.git
+cd newsletter-rag
 npm install
 ```
 
 **2. Configure environment**
 ```bash
-cp .env.example .env.local
+cp .env.example .env
 ```
 
-Edit `.env.local` with your credentials:
+Edit `.env` with your credentials (both `npm run ingest` and Docker Compose read this file):
 ```env
 DATABASE_URL=postgresql://dev:dev@localhost:5432/newsletter_rag
 
@@ -81,7 +81,11 @@ IMAP_PORT=993
 IMAP_USER=you@gmail.com
 IMAP_PASSWORD=your-app-password   # Google App Password, not your regular password
 IMAP_TLS=true
+IMAP_TLS_REJECT_UNAUTHORIZED=true
+IMAP_MAILBOX=INBOX                # mailbox or Gmail label to read from
 ```
+
+`IMAP_MAILBOX` defaults to `INBOX`. To read only your newsletters, create a Gmail filter that applies a label (e.g. `Newsletter`) and set `IMAP_MAILBOX` to that label's exact name.
 
 > **Gmail note:** Create an App Password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords). Enable IMAP under Gmail Settings → See all settings → Forwarding and POP/IMAP.
 
@@ -120,7 +124,7 @@ Type any question about content you've ingested. Each response includes the sour
 npm run ingest
 ```
 
-Fetches all unread emails from your inbox, chunks the text, generates embeddings, and stores everything in PostgreSQL. Already-processed newsletters are skipped automatically.
+Fetches all unread emails from `IMAP_MAILBOX`, chunks the text, generates embeddings, and stores each newsletter together with its chunks in a single transaction. Emails that were already ingested are skipped: they are matched by `Message-ID` (or by sender, subject and date when the header is missing), so recurring newsletters with a fixed subject are still ingested every week.
 
 ### Trigger ingestion via API
 
@@ -128,7 +132,9 @@ Fetches all unread emails from your inbox, chunks the text, generates embeddings
 curl -X POST http://localhost:3000/api/ingest
 ```
 
-Returns `{ "processed": N, "skipped": N, "totalChunks": N }`.
+Returns `{ "processed": N, "skipped": N, "failed": N, "totalChunks": N }`. A failure on one email (e.g. Ollama unavailable) is logged and counted in `failed` without stopping the rest of the batch.
+
+> **Note:** this endpoint has no authentication. It is meant for local use; protect it before exposing the app to the internet.
 
 ## Architecture
 
@@ -147,6 +153,15 @@ app/
 ```
 
 Dependencies always flow inward: infrastructure → application → domain. The LLM and database can be swapped by changing only the infrastructure layer.
+
+## Upgrading an existing database
+
+`lib/db/schema.sql` only runs when the Postgres volume is created. If your database predates the `message_id` column, add it once:
+
+```bash
+docker compose exec postgres psql -U dev -d newsletter_rag -c \
+  "ALTER TABLE newsletters ADD COLUMN IF NOT EXISTS message_id TEXT UNIQUE;"
+```
 
 ## Running tests
 

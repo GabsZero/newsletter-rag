@@ -8,7 +8,7 @@ export class OllamaLlmService implements ILlmService {
 
   constructor(
     baseUrl: string = process.env.OLLAMA_BASE_URL ?? 'http://localhost:11434',
-    model: string = process.env.OLLAMA_CHAT_MODEL ?? 'llama3.1:8b',
+    model: string = process.env.OLLAMA_CHAT_MODEL ?? 'llama3.2:3b',
   ) {
     this.client = new Ollama({ host: baseUrl });
     this.model = model;
