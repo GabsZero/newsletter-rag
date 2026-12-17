@@ -2,6 +2,8 @@
 
 A personal knowledge base that automatically ingests newsletters from your inbox, stores them with vector embeddings, and lets you query them in natural language — running 100% locally with no paid API calls.
 
+![Asking a question in the chat and opening the source newsletter](docs/demo.gif)
+
 ## How it works
 
 ```
